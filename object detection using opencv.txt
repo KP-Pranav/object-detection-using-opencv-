@@ -1,0 +1,82 @@
+import numpy as np
+import cv2
+from ultralytics import YOLO
+import math
+
+# Define object specific variables
+focal_length = 450  # example focal length in pixels
+known_width = 4  # example known width of the object in cm
+
+# Initialize YOLO model
+model = YOLO("yolo-Weights/yolov8n.pt")
+
+# Object classes (from COCO dataset)
+classNames = ["person", "bicycle", "car", "motorbike", "aeroplane", "bus", "train", "truck", "boat",
+              "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat",
+              "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella",
+              "handbag", "tie", "suitcase", "frisbee", "skis", "snowboard", "sports ball", "kite", "baseball bat",
+              "baseball glove", "skateboard", "surfboard", "tennis racket", "bottle", "wine glass", "cup",
+              "fork", "knife", "spoon", "bowl", "banana", "apple", "sandwich", "orange", "broccoli",
+              "carrot", "hot dog", "pizza", "donut", "cake", "chair", "sofa", "pottedplant", "bed",
+              "diningtable", "toilet", "tvmonitor", "laptop", "mouse", "remote", "keyboard", "cell phone",
+              "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors",
+              "teddy bear", "hair drier", "toothbrush"]
+
+# Start webcam
+cap = cv2.VideoCapture(0)
+cap.set(3, 640)
+cap.set(4, 480)
+
+def calculate_distance(pixel_width, focal_length, known_width):
+    if pixel_width != 0:
+        return (known_width * focal_length) / pixel_width
+    return None
+
+while True:
+    success, img = cap.read()
+    results = model(img, stream=True)
+
+    # Coordinates and distance calculation
+    for r in results:
+        boxes = r.boxes
+
+        for box in boxes:
+            # Bounding box
+            x1, y1, x2, y2 = map(int, box.xyxy[0])
+            width = x2 - x1
+
+            # Draw bounding box
+            cv2.rectangle(img, (x1, y1), (x2, y2), (255, 0, 255), 3)
+
+            # Confidence
+            confidence = math.ceil((box.conf[0] * 100)) / 100
+
+            # Class name
+            cls = int(box.cls[0])
+            class_name = classNames[cls]
+
+            # Distance calculation
+            distance = calculate_distance(width, focal_length, known_width)
+
+            # Object details
+            org = (x1, y1 - 10)
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            fontScale = 0.5
+            color = (255, 0, 0)
+            thickness = 2
+
+            # Display class name and confidence
+            cv2.putText(img, f'{class_name} {confidence}', (x1, y1 - 30), font, fontScale, color, thickness)
+            
+            # Display distance
+            if distance:
+                cv2.putText(img, f'Distance: {distance:.2f} cm', (x1, y1 - 10), font, fontScale, color, thickness)
+
+    cv2.imshow('Object Distance Measurement', img)
+
+    key = cv2.waitKey(1) & 0xFF
+    if key == ord('q') or key == ord('y'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
